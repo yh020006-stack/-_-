@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>𝑺𝑵𝑶𝑶𝑷𝒀 BOT — جلسة واتساب حقيقية</title>
+  <style>
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body { margin: 0; padding: 20px 14px 85px; background: #dff3ff; color: #111827; }
+    .container { max-width: 540px; margin: 0 auto; }
+    .hero { background: #fff9db; border: 3px solid #111; border-radius: 20px; padding: 18px; text-align: center; box-shadow: 0 5px 0 #111; margin-bottom: 16px; }
+    .hero h1 { margin: 0 0 6px; font-size: 24px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: #ffffff; border: 2.5px solid #111; border-radius: 14px; padding: 10px; text-align: center; box-shadow: 0 3px 0 #111; }
+    .stat-card b { font-size: 20px; display: block; }
+    .card { background: #ffffff; border: 3px solid #111; border-radius: 18px; padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 0 #111; }
+    .btn { width: 100%; padding: 12px; border: 2.5px solid #111; border-radius: 12px; background: #ffd43b; font-weight: bold; font-size: 15px; cursor: pointer; box-shadow: 0 3px 0 #111; }
+    .btn-sm { padding: 7px 10px; border: 2px solid #111; border-radius: 9px; background: #a5d8ff; font-weight: bold; cursor: pointer; margin-left: 6px; }
+    .btn-danger { background: #ffa8a8; }
+    input { width: 100%; padding: 11px; border: 2px solid #111; border-radius: 10px; margin: 8px 0 12px; font-size: 15px; direction: ltr; text-align: left; }
+    .code-box { background: #111; color: #ffd43b; padding: 12px; border-radius: 12px; text-align: center; font-size: 22px; letter-spacing: 3px; font-weight: bold; margin-top: 10px; display: none; }
+    .session-item { border: 2px solid #111; border-radius: 12px; padding: 10px; margin-top: 10px; background: #f8f9fa; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 3px solid #111; display: flex; justify-content: space-around; padding: 10px 6px; }
+    .bottom-nav a { text-decoration: none; color: #111; font-weight: bold; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero">
+      <h1>🐾 𝑺𝑵𝑶𝑶𝑷𝒀 BOT</h1>
+      <div>جلسة واتساب حقيقية • ربط برقم الهاتف بدون QR</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card"><b id="totalBots">0</b><small>إجمالي البوتات</small></div>
+      <div class="stat-card"><b id="connectedNow">0</b><small>متصل الآن</small></div>
+      <div class="stat-card"><b id="maxBots">50</b><small>الحد الأقصى</small></div>
+    </div>
+
+    <div class="card">
+      <h3>🚀 تنصيب جلسة حقيقية (تبدأ بـ 20)</h3>
+      <label>أدخل رقم الواتساب بصيغة 20xxxxxxxxxx:</label>
+      <input id="phoneInput" type="text" placeholder="201140554100" />
+      <button id="pairBtn" class="btn" onclick="requestRealPairing()">استخراج كود الربط الفعلي من واتساب</button>
+      <div id="codeBox" class="code-box"></div>
+      <p id="pairStatus" style="margin-top:10px;font-weight:bold;"></p>
+    </div>
+
+    <div class="card">
+      <h3>📊 لوحة التحكم الحية (DASHBOARD)</h3>
+      <div id="sessionsList">لا توجد جلسات نشطة حالياً.</div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="#top">الرئيسية</a>
+    <a href="#sessionsList">البوتات</a>
+    <a href="#phoneInput">الربط</a>
+    <a href="https://whatsapp.com/channel/0029Vb9gBRl3WHTTN2NMD336" target="_blank">القناة</a>
+  </nav>
+
+  <script>
+    async function refreshDashboard() {
+      try {
+        const res = await fetch('/api/stats');
+        const data = await res.json();
+        document.getElementById('totalBots').textContent = data.totalBots;
+        document.getElementById('connectedNow').textContent = data.connectedNow;
+        document.getElementById('maxBots').textContent = data.maxBots;
+
+        const container = document.getElementById('sessionsList');
+        if (!data.sessions || !data.sessions.length) {
+          container.innerHTML = 'لا توجد جلسات نشطة حالياً.';
+          return;
+        }
+        container.innerHTML = data.sessions.map(s => `
+          <div class="session-item">
+            <div><b>📱 +${s.phone}</b> — الحالة: <b>${s.status === 'connected' ? '🟢 متصل' : '🟡 ' + s.status}</b></div>
+            <div style="font-size:13px;margin:6px 0;">الرسائل: ${s.messagesCount} • الخاص: ${s.privateEnabled ? 'مفعل' : 'متوقف'}</div>
+            <button class="btn-sm" onclick="togglePrivate('${s.phone}', ${!s.privateEnabled})">
+              ${s.privateEnabled ? 'إيقاف الخاص' : 'تشغيل الخاص'}
+            </button>
+            <button class="btn-sm btn-danger" onclick="removeSession('${s.phone}')">حذف الجلسة</button>
+          </div>
+        `).join('');
+      } catch {}
+    }
+
+    async function requestRealPairing() {
+      const phone = document.getElementById('phoneInput').value.trim();
+      const statusEl = document.getElementById('pairStatus');
+      const codeBox = document.getElementById('codeBox');
+      const btn = document.getElementById('pairBtn');
+
+      btn.disabled = true;
+      statusEl.style.color = '#111';
+      statusEl.textContent = '⏳ جاري الاتصال بسيرفرات واتساب لاستخراج كود الربط...';
+      codeBox.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/pair', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          statusEl.style.color = '#c92a2a';
+          statusEl.textContent = '❌ ' + data.error;
+        } else if (data.alreadyConnected) {
+          statusEl.style.color = '#2b8a3e';
+          statusEl.textContent = '🟢 هذا الرقم متصل بالفعل!';
+        } else {
+          statusEl.style.color = '#2b8a3e';
+          statusEl.textContent = '✅ افتح واتساب > الأجهزة المرتبطة > الربط برقم الهاتف وأدخل الكود:';
+          codeBox.textContent = data.pairingCode;
+          codeBox.style.display = 'block';
+        }
+      } catch (e) {
+        statusEl.style.color = '#c92a2a';
+        statusEl.textContent = '❌ تعذر الاتصال بالسيرفر';
+      } finally {
+        btn.disabled = false;
+        refreshDashboard();
+      }
+    }
+
+    async function togglePrivate(phone, privateEnabled) {
+      await fetch('/api/session/' + phone + '/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ privateEnabled })
+      });
+      refreshDashboard();
+    }
+
+    async function removeSession(phone) {
+      await fetch('/api/session/' + phone, { method: 'DELETE' });
+      refreshDashboard();
+    }
+
+    refreshDashboard();
+    setInterval(refreshDashboard, 5000);
+  </script>
+</body>
+</html>
